@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<!--
+  KPjournal v9.0
+  Single-file, zero-knowledge journal.
+
+  Copyright (c) 2025 Kevin
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU Affero General Public License version 3
+  as published by the Free Software Foundation.
+
+  This file was created by Kevin (w/ AI assistance).
+  See the LICENSE file in the project root for the full license text.
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>KPjournal</title>
+    <style>
+        :root {
+            --bg-color: #000000;
+            --text-primary: #e7e9ea;
+            --text-secondary: #71767b;
+            --accent: #1d9bf0;
+            --border: #2f3336;
+            --danger: #f4212e;
+            --success: #00ba7c;
+            --line-color: #333639;
+            --hover-bg: rgba(239, 243, 244, 0.1);
+            --highlight: rgba(255, 212, 0, 0.3);
+            --input-bg: #16181c;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            margin: 0; padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            padding-bottom: 80px;
+            overscroll-behavior-y: none; 
+            user-select: none;
+        }
+
+        /* --- Header --- */
+        header {
+            position: sticky; top: 0; z-index: 100;
+            background-color: rgba(0,0,0,0.85);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            height: 54px;
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 12px;
+        }
+        
+        .content-hidden { display: none; }
+        
+        .header-icon-btn {
+            background: none; border: none; color: var(--text-primary);
+            padding: 8px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; margin: 0 2px;
+        }
+        .header-icon-btn:active { background-color: var(--hover-bg); }
+        .header-icon-btn svg { width: 20px; height: 20px; fill: currentColor; display: block; }
+        
+        .header-group { display: flex; align-items: center; gap: 4px; }
+        
+        #app-title {
+            font-size: 18px; font-weight: 700; color: var(--text-primary);
+            margin-left: 4px; letter-spacing: -0.5px;
+        }
+
+        /* --- Sync Status Indicator --- */
+        #sync-status {
+            font-size: 12px; font-weight: 500; margin-right: 8px;
+            color: var(--text-secondary);
+        }
+        .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+        .st-ok { background-color: var(--success); }
+        .st-sync { background-color: var(--accent); }
+        .st-err { background-color: var(--danger); }
+        .st-off { background-color: var(--text-secondary); }
+
+/* --- Auth Modal (Compact v9.0) --- */
+        #auth-modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.9); z-index: 1000;
+            display: flex; align-items: center; justify-content: center; padding: 16px;
+        }
+        .auth-card {
+            width: 100%; max-width: 360px;
+            background: #111; border: 1px solid #333; border-radius: 20px;
+            padding: 24px; box-shadow: 0 20px 40px rgba(0,0,0,0.8);
+        }
+        .auth-title { 
+            font-size: 20px; font-weight: 700; color: #fff; 
+            text-align: center; margin-bottom: 24px; 
+        }
+        .auth-group-label {
+            font-size: 11px; font-weight: 700; color: #6e767d; 
+            text-transform: uppercase; margin-bottom: 8px; margin-top: 16px; letter-spacing: 0.5px;
+        }
+        .auth-input {
+            width: 100%; background: #000; border: 1px solid #333;
+            color: white; padding: 10px 12px; border-radius: 6px; 
+            font-size: 14px; outline: none; margin-bottom: 8px;
+            display: block; font-family: inherit;
+        }
+        .auth-input:focus { border-color: var(--accent); }
+        .auth-input::placeholder { color: #444; }
+        
+        .auth-btn {
+            width: 100%; background: var(--accent); color: white; border: none;
+            padding: 10px; border-radius: 99px; font-weight: 700; font-size: 15px; 
+            cursor: pointer; margin-top: 24px;
+        }
+        .auth-btn:disabled { opacity: 0.5; }
+        .auth-error { color: var(--danger); font-size: 13px; margin-top: 12px; text-align: center; display: none; }
+
+        /* --- Feed --- */
+        #feed-container { max-width: 600px; margin: 0 auto; min-height: 100vh; }
+        
+        /* --- Post Component --- */
+        .post {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            display: flex; flex-direction: column; 
+            cursor: pointer; position: relative;
+            transition: background 0.2s;
+            user-select: text; 
+        }
+        .post:active { background-color: rgba(255,255,255,0.02); }
+
+        .post-indented {
+            border-left: 2px solid var(--line-color);
+            border-bottom: 1px solid rgba(47, 51, 54, 0.5); 
+        }
+
+        .post-meta { 
+            display: flex; align-items: center; gap: 4px; 
+            font-size: 15px; line-height: 20px; 
+            margin-bottom: 4px;
+        }
+        .user-name { font-weight: 700; color: var(--text-primary); }
+        .verified-badge { display: inline-flex; width: 14px; height: 14px; margin-top: 1px; }
+        .verified-badge svg { width: 14px; height: 14px; display: block; }
+        .dot-separator { color: var(--text-secondary); margin: 0 2px; }
+        .post-time { color: var(--text-secondary); font-weight: 400; font-size: 14px; }
+
+        /* Content & Markdown Support */
+        .post-content { 
+            font-size: 15px; line-height: 1.5; 
+            color: var(--text-primary); 
+            white-space: pre-wrap; word-break: break-word;
+            margin: 0; padding: 0;
+        }
+
+        b { font-weight: 700; color: #fff; }
+        i { font-style: italic; }
+        h1, h2, h3, h4 { margin: 2px 0 2px 0; line-height: 1.0; font-weight: 800; color: #fff; }
+        h1 { font-size: 1.4em; } h2 { font-size: 1.25em; } h3 { font-size: 1.1em; } h4 { font-size: 1.0em; }
+        
+        /* Search Highlighting */
+        mark { background-color: var(--highlight); color: inherit; border-radius: 2px; padding: 0 2px; }
+        
+        .show-more-btn {
+            display: block; background: none; border: none; padding: 0;
+            color: var(--accent); font-size: 14px; margin-top: 6px;
+            cursor: pointer; font-weight: 500; text-align: left;
+        }
+
+        /* --- Quote Card --- */
+        .quote-card { margin-top: 10px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+        .quote-card:active { background-color: rgba(255,255,255,0.03); }
+        .quote-inner { padding: 10px 12px; }
+        .quote-unavailable { padding: 10px 12px; color: var(--text-secondary); font-size: 14px; background: rgba(255,255,255,0.05); }
+
+        /* --- Action Bar --- */
+        .action-bar { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; max-width: 280px; }
+        .action-btn { background: none; border: none; color: var(--text-secondary); display: flex; align-items: center; gap: 4px; cursor: pointer; padding: 4px 4px 4px 0; }
+        .action-btn svg { width: 18px; height: 18px; fill: currentColor; }
+        .action-btn span { font-size: 13px; min-width: 12px; text-align: left; }
+        .action-btn.reply:active { color: var(--accent); }
+        .action-btn.retweet:active { color: #00ba7c; }
+        .action-btn.delete:active { color: var(--danger); }
+
+        /* --- Search & Filter --- */
+        #search-container { padding: 8px 12px; border-bottom: 1px solid var(--border); display: none; }
+        #search-input { width: 100%; background: #202327; border: none; color: white; padding: 10px 20px; border-radius: 99px; font-size: 15px; outline: none; }
+        #search-input:focus { background: black; border: 1px solid var(--accent); }
+        #date-picker { position: absolute; top: -9999px; left: -9999px; visibility: hidden; }
+        .filter-active-indicator {
+            position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
+            background: var(--accent); color: white;
+            font-size: 12px; padding: 4px 12px; border-radius: 20px;
+            z-index: 90; box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+            display: none; pointer-events: none;
+        }
+
+        /* --- Pagination --- */
+        .load-more-container { padding: 20px; text-align: center; }
+        .load-more-btn {
+            background: none; border: 1px solid var(--border); color: var(--accent);
+            padding: 8px 16px; border-radius: 99px; font-size: 14px; cursor: pointer;
+        }
+        .load-more-btn:active { background: var(--hover-bg); }
+
+        /* --- FAB --- */
+        .fab {
+            position: fixed; bottom: 20px; right: 20px; width: 56px; height: 56px;
+            background-color: var(--accent); border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 4px 14px rgba(29,155,240,0.4);
+            cursor: pointer; z-index: 200;
+        }
+        .fab svg { width: 24px; height: 24px; fill: white; }
+
+        /* --- Composer --- */
+        #composer-modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: black; z-index: 300; flex-direction: column;
+        }
+        .composer-header { padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+        .btn-text { background: none; border: none; color: white; font-size: 16px; cursor: pointer; }
+        .btn-primary { background-color: var(--accent); color: white; border: none; padding: 8px 16px; border-radius: 99px; font-weight: 700; font-size: 14px; cursor: pointer; }
+        .composer-controls { display: flex; align-items: center; flex: 1; justify-content: flex-end; margin-right: 12px; gap: 10px; }
+        .word-counter { color: var(--text-secondary); font-size: 13px; }
+        .format-btn {
+            background: none; border: 1px solid var(--border); border-radius: 4px; padding: 0;
+            color: var(--accent); cursor: pointer; display: flex; align-items: center; justify-content: center;
+            height: 36px; width: 36px;
+        }
+        .format-btn:active { background: var(--hover-bg); }
+        .format-btn svg { width: 22px; height: 22px; fill: currentColor; }
+        .composer-area { padding: 0 16px; display: flex; flex-direction: column; flex: 1; }
+        textarea { width: 100%; flex: 1; background: transparent; border: none; color: white; font-size: 18px; resize: none; outline: none; font-family: inherit; margin-top: 10px; }
+        .composer-context { margin: 10px 16px 0; border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+
+        /* --- Toast Notification --- */
+        #toast {
+            position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+            background-color: rgba(255,255,255,0.9); color: black;
+            padding: 10px 20px; border-radius: 20px; font-size: 14px; font-weight: 500;
+            opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 400;
+        }
+        #toast.visible { opacity: 1; }
+
+        /* --- Admin Menu --- */
+        #admin-menu {
+            position: fixed; top: 60px; right: 12px;
+            background-color: rgba(20, 20, 20, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border); border-radius: 12px;
+            display: flex; flex-direction: column; gap: 8px;
+            padding: 8px; z-index: 500;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+        }
+        #admin-menu .header-icon-btn {
+            margin: 0; padding: 10px; border-radius: 8px;
+            width: 44px; height: 44px; background: rgba(255,255,255,0.05);
+        }
+
+        /* --- Utilities --- */
+        .hidden { display: none !important; }
+        #file-input { display: none; }
+    </style>
+</head>
+<body>
+
+<!-- ICONS -->
+<div style="display:none">
+    <svg id="icon-home" viewBox="0 0 24 24"><path d="M12 1.696L.622 8.807l1.06 1.696L3 9.688V20h18V9.688l1.318.815 1.06-1.696L12 1.696zM12 16.5c-1.933 0-3.5-1.567-3.5-3.5s1.567-3.5 3.5-3.5 3.5 1.567 3.5 3.5-1.567 3.5-3.5 3.5z"></path></svg>
+    <svg id="icon-back" viewBox="0 0 24 24"><path d="M20 11H7.414l4.293-4.293-1.414-1.414L2.586 12l7.707 7.707 1.414-1.414L7.414 13H20v-2z"></path></svg>
+    <svg id="icon-search" viewBox="0 0 24 24"><path d="M10.25 3.75c-3.59 0-6.5 2.91-6.5 6.5s2.91 6.5 6.5 6.5c1.795 0 3.419-.726 4.596-1.904 1.178-1.177 1.904-2.801 1.904-4.596 0-3.59-2.91-6.5-6.5-6.5zm-8.5 6.5c0-4.694 3.806-8.5 8.5-8.5s8.5 3.806 8.5 8.5c0 1.986-.684 3.815-1.817 5.269l5.454 5.453c.39.39.39 1.023 0 1.414s-1.023.39-1.414 0l-5.454-5.453c-1.454 1.133-3.283 1.817-5.269 1.817-4.694 0-8.5-3.806-8.5-8.5z"></path></svg>
+    <svg id="icon-plus" viewBox="0 0 24 24"><path d="M11 11V4h2v7h7v2h-7v7h-2v-7H4v-2h7z"></path></svg>
+    <svg id="icon-reply" viewBox="0 0 24 24"><path d="M14.046 2.242l-4.148-.01h-.002c-4.374 0-7.8 3.427-7.8 7.802 0 4.098 3.186 7.206 7.465 7.37v3.828c0 .108.044.286.12.403.142.225.384.347.632.347.138 0 .277-.038.402-.118.264-.168 6.473-4.14 8.088-5.506 1.902-1.61 3.04-3.97 3.043-6.312v-.017c-.006-4.367-3.43-7.787-7.8-7.788zm3.787 12.972c-1.134.96-4.862 3.405-6.772 4.643V16.67c0-.414-.335-.75-.75-.75h-.396c-3.66 0-6.318-2.476-6.318-5.886 0-3.534 2.768-6.302 6.3-6.302l4.147.01h.002c3.532 0 6.3 2.766 6.302 6.296-.003 1.91-.942 3.844-2.514 5.176z"></path></svg>
+    <svg id="icon-retweet" viewBox="0 0 24 24"><path d="M23.77 15.67c-.292-.293-.767-.293-1.06 0l-2.22 2.22V7.65c0-2.068-1.683-3.75-3.75-3.75h-5.85c-.414 0-.75.336-.75.75s.336.75.75.75h5.85c1.24 0 2.25 1.01 2.25 2.25v10.24l-2.22-2.22c-.293-.293-.768-.293-1.06 0s-.294.768 0 1.06l3.5 3.5c.145.147.337.22.53.22s.383-.072.53-.22l3.5-3.5c.294-.292.294-.767 0-1.06zm-10.66 3.28H7.26c-1.24 0-2.25-1.01-2.25-2.25V6.46l2.22 2.22c.148.147.34.22.532.22s.384-.073.53-.22c.293-.293.293-.768 0-1.06l-3.5-3.5c-.293-.294-.768-.294-1.06 0l-3.5 3.5c-.294.292-.294.767 0 1.06s.767.293 1.06 0l2.22-2.22V16.7c0 2.068 1.683 3.75 3.75 3.75h5.85c.414 0 .75-.336.75-.75s-.337-.75-.75-.75z"></path></svg>
+    <svg id="icon-copy" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"></path></svg>
+    <svg id="icon-delete" viewBox="0 0 24 24"><path d="M16 6V4.5C16 3.12 14.88 2 13.5 2h-3C9.11 2 8 3.12 8 4.5V6H3v2h1.06l.81 11.21C4.98 20.78 6.28 22 7.86 22h8.27c1.58 0 2.88-1.22 3-2.79L19.93 8H21V6h-5zm-6-1.5c0-.28.22-.5.5-.5h3c.27 0 .5.22.5.5V6h-4V4.5zm7.13 14.57c-.04.52-.47.93-1 .93H7.86c-.53 0-.96-.41-1-.93L6.07 8h11.85l-.79 11.07zM9 17v-6h2v6H9zm4 0v-6h2v6h-2z"></path></svg>
+    <svg id="icon-eye" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"></path></svg>
+    <svg id="icon-calendar" viewBox="0 0 24 24"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-2.01.89-2.01 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z"></path></svg>
+    <svg id="icon-bold" viewBox="0 0 24 24"><path d="M15.6 11.8c1-.7 1.6-1.8 1.6-2.8a4 4 0 0 0-4-4H7v14h6.2a4 4 0 0 0 4-4c0-1.1-.6-2.4-1.6-3.2zM10 7.5h3c.8 0 1.5.7 1.5 1.5s-.7 1.5-1.5 1.5h-3v-3zm3.5 9H10v-3h3.5c.8 0 1.5.7 1.5 1.5s-.7 1.5-1.5 1.5z"></path></svg>
+    <svg id="icon-italic" viewBox="0 0 24 24"><path d="M10 5v3h2.21l-3.42 8H6v3h8v-3h-2.21l3.42-8H18V5z"></path></svg>
+    <svg id="icon-logout" viewBox="0 0 24 24"><path d="M14 13v-2H5V8l-5 4 5 4v-3zM20 3H9c-1.103 0-2 .897-2 2v4h2V5h11v14H9v-4H7v4c0 1.103.897 2 2 2h11c1.103 0 2-.897 2-2V5c0-1.103-.897-2-2-2z"></path></svg>
+    <svg id="icon-export" viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"></path></svg>
+    <svg id="icon-restore-folder" viewBox="0 0 24 24"><path d="M20 6h-8l-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z"></path></svg>
+    <svg id="badge-verified" viewBox="0 0 24 24"><g><path fill="#1d9bf0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.02-3.01-1.12-4.15-1.14-1.14-2.76-1.58-4.15-1.12-.67-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.34 2.19c-1.39-.46-3.01-.02-4.15 1.12-1.14 1.14-1.58 2.76-1.12 4.15 1.31.67-2.19 1.91-2.19 3.34s.88 2.67 2.19 3.34c-.46 1.39-.02 3.01 1.12 4.15 1.14 1.14 2.76 1.58 4.15 1.12.67 1.31 1.91 2.19 3.34 2.19s2.67-.88 3.34-2.19c1.39.46 3.01.02 4.15-1.12 1.14-1.14 1.58-2.76 1.12-4.15 1.31-.67 2.19-1.91 2.19-3.34z"></path><path fill="#ffffff" d="M10 15.172l-3.536-3.535-1.414 1.414L10 18l9-9-1.414-1.414z"></path></g></svg>
+</div>
+
+<!-- AUTH MODAL -->
+<div id="auth-modal">
+    <div class="auth-card">
+        <div class="auth-title">KPjournal</div>
+        
+        <div class="auth-group-label" style="margin-top:0">Firebase Configuration</div>
+        <input type="url" id="auth-url" class="auth-input" placeholder="https://your-project.firebaseio.com/data.json">
+        <input type="text" id="auth-api-key" class="auth-input" placeholder="Web API Key (Identity Toolkit)">
+
+        <div class="auth-group-label">Cloud Login</div>
+        <input type="email" id="auth-email" class="auth-input" placeholder="Firebase Email">
+        <input type="password" id="auth-pass" class="auth-input" placeholder="Firebase Password">
+
+        <div class="auth-group-label">Journal Settings</div>
+        <input type="text" id="auth-name" class="auth-input" placeholder="Display Name (e.g. Kevin)">
+        <input type="password" id="auth-enc-key" class="auth-input" placeholder="Master Encryption Password">
+
+        <button id="auth-btn" class="auth-btn">Authenticate & Decrypt</button>
+        <div id="auth-error" class="auth-error">Connection failed</div>
+    </div>
+</div>
+
+<!-- HEADER -->
+<header>
+    <div class="header-group">
+        <button id="back-btn" class="header-icon-btn hidden"></button>
+        <div id="app-title">KPjournal</div> 
+    </div>
+    <div class="header-group">
+        <div id="sync-status"></div>
+        <button id="home-btn" class="header-icon-btn"></button>
+        <button id="calendar-btn" class="header-icon-btn"></button>
+        <button id="search-btn" class="header-icon-btn"></button>
+        <button id="logout-btn" class="header-icon-btn" title="Disconnect (Long press for Admin)"></button>
+    </div>
+</header>
+
+<!-- HIDDEN ADMIN MENU -->
+<div id="admin-menu" class="hidden">
+    <button id="backup-btn" class="header-icon-btn" title="Export Decrypted"></button>
+    <button id="restore-btn" class="header-icon-btn" title="Import JSON"></button>
+</div>
+
+<!-- HIDDEN ELEMENTS -->
+<input type="date" id="date-picker">
+<div id="filter-indicator" class="filter-active-indicator"></div>
+<div id="toast"></div>
+
+<!-- FEED -->
+<div id="search-container">
+    <input type="text" id="search-input" placeholder="Search entries...">
+</div>
+<div id="feed-container"></div>
+<div class="fab" id="fab"></div>
+
+<!-- COMPOSER -->
+<div id="composer-modal">
+    <div class="composer-header">
+        <button class="btn-text" id="close-composer">Cancel</button>
+        
+        <div class="composer-controls">
+            <span class="word-counter" id="word-count">0 words</span>
+            <button class="format-btn" id="fmt-bold" title="Bold"></button>
+            <button class="format-btn" id="fmt-italic" title="Italic"></button>
+        </div>
+
+        <button class="btn-primary" id="publish-btn">Post</button>
+    </div>
+    <div id="composer-preview" class="hidden composer-context"></div>
+    <div class="composer-area">
+        <textarea id="post-input" placeholder="What's happening?"></textarea>
+    </div>
+</div>
+
+<input type="file" id="file-input" accept=".json">
+
+<script>
+// --- ICONS ---
+const getIcon = (id) => {
+    const svg = document.getElementById('icon-' + id);
+    if (!svg) return '';
+    const clone = svg.cloneNode(true); clone.removeAttribute('id');
+    return clone.outerHTML;
+};
+const BADGE_SVG = (() => {
+    const svg = document.getElementById('badge-verified');
+    if (!svg) return '';
+    const clone = svg.cloneNode(true); clone.removeAttribute('id');
+    return clone.outerHTML;
+})();
+
+// Inject
+document.getElementById('back-btn').innerHTML = getIcon('back');
+document.getElementById('home-btn').innerHTML = getIcon('home');
+document.getElementById('search-btn').innerHTML = getIcon('search');
+document.getElementById('backup-btn').innerHTML = getIcon('export');
+document.getElementById('restore-btn').innerHTML = getIcon('restore-folder');
+document.getElementById('logout-btn').innerHTML = getIcon('logout');
+document.getElementById('fab').innerHTML = getIcon('plus');
+document.getElementById('calendar-btn').innerHTML = getIcon('calendar');
+document.getElementById('fmt-bold').innerHTML = getIcon('bold');
+document.getElementById('fmt-italic').innerHTML = getIcon('italic');
+
+// --- AUTH ENGINE (Firebase REST) ---
+const AuthEngine = {
+    endpoints: {
+        signIn: "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=",
+        refresh: "https://securetoken.googleapis.com/v1/token?key="
+    },
+
+    signIn: async (apiKey, email, password) => {
+        const res = await fetch(AuthEngine.endpoints.signIn + apiKey, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ email, password, returnSecureToken: true })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || "Auth Failed");
+        return { idToken: data.idToken, refreshToken: data.refreshToken };
+    },
+
+    refresh: async (apiKey, refreshToken) => {
+        const res = await fetch(AuthEngine.endpoints.refresh + apiKey, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ grant_type: 'refresh_token', refresh_token: refreshToken })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error("Session Expired");
+        return { idToken: data.id_token, refreshToken: data.refresh_token };
+    },
+
+    // Gets a valid token, refreshing if necessary
+    getToken: async () => {
+        let token = localStorage.getItem(STORAGE_KEYS.ID_TOKEN);
+        const refresh = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
+        const apiKey = localStorage.getItem(STORAGE_KEYS.API_KEY);
+
+        if (!refresh || !apiKey) throw new Error("No Auth Credentials");
+
+        // Optimistic: Try current token. If 401 later, we handle it in Sync.
+        // But to prevent login loop on load, we try to refresh if token is missing.
+        if (!token) {
+            try {
+                const creds = await AuthEngine.refresh(apiKey, refresh);
+                localStorage.setItem(STORAGE_KEYS.ID_TOKEN, creds.idToken);
+                localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, creds.refreshToken);
+                return creds.idToken;
+            } catch (e) {
+                throw new Error("Relogin Required");
+            }
+        }
+        return token;
+    }
+};
+
+// --- CRYPTO ENGINE (Gzip + AES-GCM + Base64) ---
+const CryptoEngine = {
+    // Utilities: Base64 <-> ArrayBuffer
+    bufToBase64: (buffer) => {
+        let binary = '';
+        const bytes = new Uint8Array(buffer);
+        const len = bytes.byteLength;
+        for (let i = 0; i < len; i++) { binary += String.fromCharCode(bytes[i]); }
+        return window.btoa(binary);
+    },
+    base64ToBuf: (base64) => {
+        const binary_string = window.atob(base64);
+        const len = binary_string.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) { bytes[i] = binary_string.charCodeAt(i); }
+        return bytes;
+    },
+
+    // Utilities: Compression (Gzip)
+    compress: async (jsonObj) => {
+        const stream = new Blob([JSON.stringify(jsonObj)]).stream();
+        const compressed = stream.pipeThrough(new CompressionStream('gzip'));
+        return await new Response(compressed).arrayBuffer();
+    },
+    decompress: async (compressedBuf) => {
+        const stream = new Blob([compressedBuf]).stream();
+        const decompressed = stream.pipeThrough(new DecompressionStream('gzip'));
+        const text = await new Response(decompressed).text();
+        return JSON.parse(text);
+    },
+
+    // Generate random salt
+    generateSalt: () => window.crypto.getRandomValues(new Uint8Array(16)),
+
+    // Import Key from Password (PBKDF2)
+    deriveKey: async (password, salt) => {
+        const enc = new TextEncoder();
+        const keyMaterial = await window.crypto.subtle.importKey(
+            "raw", enc.encode(password), { name: "PBKDF2" }, false, ["deriveBits", "deriveKey"]
+        );
+        // v9.0 Upgrade: 300,000 Iterations
+        return window.crypto.subtle.deriveKey(
+            { name: "PBKDF2", salt: salt, iterations: 300000, hash: "SHA-256" },
+            keyMaterial, { name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]
+        );
+    },
+
+    exportKey: async (key) => await window.crypto.subtle.exportKey("jwk", key),
+    importKey: async (jwk) => await window.crypto.subtle.importKey("jwk", jwk, { name: "AES-GCM" }, true, ["encrypt", "decrypt"]),
+
+    // Encrypt (Compress -> Encrypt -> Base64)
+    encrypt: async (dataObj, key) => {
+        const iv = window.crypto.getRandomValues(new Uint8Array(12));
+        const compressedData = await CryptoEngine.compress(dataObj);
+        
+        const ciphertext = await window.crypto.subtle.encrypt(
+            { name: "AES-GCM", iv: iv }, key, compressedData
+        );
+        
+        return {
+            iv: CryptoEngine.bufToBase64(iv),
+            data: CryptoEngine.bufToBase64(ciphertext)
+        };
+    },
+
+    // Decrypt (Base64 -> Decrypt -> Decompress)
+    decrypt: async (encryptedPkg, key) => {
+        const iv = CryptoEngine.base64ToBuf(encryptedPkg.iv);
+        const data = CryptoEngine.base64ToBuf(encryptedPkg.data);
+        
+        const decryptedBuffer = await window.crypto.subtle.decrypt(
+            { name: "AES-GCM", iv: iv }, key, data
+        );
+        
+        return await CryptoEngine.decompress(decryptedBuffer); 
+    }
+};
+
+// --- STATE & CONFIG ---
+const STORAGE_KEYS = {
+    DB_URL: 'kp_cloud_url',
+    API_KEY: 'kp_api_key',
+    ID_TOKEN: 'kp_id_token',
+    REFRESH_TOKEN: 'kp_refresh_token',
+    AUTH_KEY: 'kp_enc_jwk', 
+    CACHE_DATA: 'kp_offline_cache',
+    USERNAME: 'kp_username' // New Key
+};
+
+let appState = {
+    posts: [],
+    username: 'User', // Default
+    key: null, // CryptoKey Object
+    dbUrl: null,
+    viewStack: ['feed'],
+    searchActive: false,
+    dateFilter: null,
+    renderCount: 100, // v9.0 Pagination
+    doubleBackExit: false
+};
+
+// --- SYNC & CLOUD LOGIC ---
+const updateStatus = (status, msg) => {
+    const el = document.getElementById('sync-status');
+    let dotClass = 'st-off';
+    if(status === 'ok') dotClass = 'st-ok';     
+    if(status === 'sync') dotClass = 'st-sync'; 
+    if(status === 'error') dotClass = 'st-err'; 
+    el.innerHTML = `<span class="status-dot ${dotClass}"></span>`;
+};
+
+async function syncDown(retry = true) {
+    updateStatus('sync', 'Syncing...');
+    try {
+        const token = await AuthEngine.getToken();
+        const res = await fetch(`${appState.dbUrl}?auth=${token}`);
+        
+        // Handle Token Expiry on Sync
+        if (res.status === 401 && retry) {
+            console.log("Token expired during sync, refreshing...");
+            const apiKey = localStorage.getItem(STORAGE_KEYS.API_KEY);
+            const refresh = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
+            const creds = await AuthEngine.refresh(apiKey, refresh);
+            localStorage.setItem(STORAGE_KEYS.ID_TOKEN, creds.idToken);
+            localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, creds.refreshToken);
+            return syncDown(false); // Retry once
+        }
+
+        if(!res.ok) throw new Error("Network error");
+        const json = await res.json();
+
+        if (json && json.data) {
+            const decryptedPosts = await CryptoEngine.decrypt(json, appState.key);
+            appState.posts = decryptedPosts;
+            localStorage.setItem(STORAGE_KEYS.CACHE_DATA, JSON.stringify(json));
+            updateStatus('ok', 'Synced');
+            render();
+        } else {
+             updateStatus('ok', 'Empty DB');
+        }
+    } catch (e) {
+        console.error(e);
+        updateStatus('error', 'Offline');
+        // Fallback to cache
+        const cached = localStorage.getItem(STORAGE_KEYS.CACHE_DATA);
+        if(cached) {
+            try {
+                const json = JSON.parse(cached);
+                appState.posts = await CryptoEngine.decrypt(json, appState.key);
+                render();
+            } catch(err) { console.error("Cache corrupt"); }
+        }
+        if(e.message === "Relogin Required") {
+            localStorage.clear();
+            location.reload();
+        }
+    }
+}
+
+async function syncUp(retry = true) {
+    updateStatus('sync'); 
+    try {
+        const token = await AuthEngine.getToken();
+
+        let saltStr;
+        const cached = localStorage.getItem(STORAGE_KEYS.CACHE_DATA);
+        if (cached) {
+            saltStr = JSON.parse(cached).salt;
+        } else {
+            // Rare edge case: Fetch salt first if no cache
+            const r = await fetch(`${appState.dbUrl}?auth=${token}`);
+            const j = await r.json();
+            saltStr = j.salt;
+        }
+
+        const encrypted = await CryptoEngine.encrypt(appState.posts, appState.key);
+        const payload = {
+            salt: saltStr,
+            iv: encrypted.iv,
+            data: encrypted.data
+        };
+
+        const res = await fetch(`${appState.dbUrl}?auth=${token}`, {
+            method: 'PUT',
+            body: JSON.stringify(payload)
+        });
+        
+        if (res.status === 401 && retry) {
+            const apiKey = localStorage.getItem(STORAGE_KEYS.API_KEY);
+            const refresh = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
+            const creds = await AuthEngine.refresh(apiKey, refresh);
+            localStorage.setItem(STORAGE_KEYS.ID_TOKEN, creds.idToken);
+            localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, creds.refreshToken);
+            return syncUp(false);
+        }
+
+        if(!res.ok) throw new Error("Upload failed");
+        
+        localStorage.setItem(STORAGE_KEYS.CACHE_DATA, JSON.stringify(payload));
+        updateStatus('ok');
+        
+    } catch(e) {
+        console.error(e);
+        updateStatus('error');
+        showToast("Save failed - Data local only");
+    }
+}
+
+// --- INIT & AUTH HANDLERS ---
+async function init() {
+    // Attempt Auto-Login
+    const savedUrl = localStorage.getItem(STORAGE_KEYS.DB_URL);
+    const savedKeyJwk = localStorage.getItem(STORAGE_KEYS.AUTH_KEY);
+    const savedRefresh = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
+    const savedName = localStorage.getItem(STORAGE_KEYS.USERNAME); // Load Name
+
+    if (savedUrl && savedKeyJwk && savedRefresh) {
+        try {
+            document.getElementById('auth-modal').style.display = 'none';
+            appState.dbUrl = savedUrl;
+            appState.username = savedName || 'User'; // Set State
+            appState.key = await CryptoEngine.importKey(JSON.parse(savedKeyJwk));
+            
+            // Refresh Token immediately on boot
+            const apiKey = localStorage.getItem(STORAGE_KEYS.API_KEY);
+            try {
+                const creds = await AuthEngine.refresh(apiKey, savedRefresh);
+                localStorage.setItem(STORAGE_KEYS.ID_TOKEN, creds.idToken);
+                localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, creds.refreshToken);
+            } catch(e) {
+                 // If refresh fails, show login
+                 throw new Error("Session expired");
+            }
+
+            setupHistory();
+            await syncDown();
+        } catch(e) {
+            console.error("Auto-login failed", e);
+            localStorage.clear();
+            location.reload();
+        }
+    } else {
+        document.getElementById('auth-modal').style.display = 'flex';
+    }
+}
+
+// Auth Button Logic
+document.getElementById('auth-btn').onclick = async () => {
+    const btn = document.getElementById('auth-btn');
+    const err = document.getElementById('auth-error');
+    
+    // Inputs
+    const apiKey = document.getElementById('auth-api-key').value.trim();
+    const url = document.getElementById('auth-url').value.trim();
+    const email = document.getElementById('auth-email').value.trim();
+    const pass = document.getElementById('auth-pass').value.trim();
+    const encKey = document.getElementById('auth-enc-key').value.trim();
+    const displayName = document.getElementById('auth-name').value.trim(); // Get Input
+
+    if (!apiKey || !url || !email || !pass || !encKey || !displayName) {
+        err.innerText = "All fields are required.";
+        err.style.display = 'block';
+        return;
+    }
+
+    if (!url.endsWith('.json')) {
+        err.innerText = "Database URL must end in .json";
+        err.style.display = 'block';
+        return;
+    }
+
+    btn.disabled = true;
+    btn.innerText = "Authenticating...";
+    err.style.display = 'none';
+
+    try {
+        // 1. Authenticate with Firebase
+        const creds = await AuthEngine.signIn(apiKey, email, pass);
+        
+        btn.innerText = "Checking Database...";
+        
+        // 2. Fetch DB
+        const res = await fetch(`${url}?auth=${creds.idToken}`);
+        const json = await res.json(); 
+        
+        let key, saltStr;
+
+        if (json === null) {
+            // Case A: Initialize New
+            const salt = CryptoEngine.generateSalt();
+            saltStr = CryptoEngine.bufToBase64(salt);
+            key = await CryptoEngine.deriveKey(encKey, salt); // Use EncKey
+            
+            const encrypted = await CryptoEngine.encrypt([], key);
+            const payload = { salt: saltStr, iv: encrypted.iv, data: encrypted.data };
+            
+            await fetch(`${url}?auth=${creds.idToken}`, { method: 'PUT', body: JSON.stringify(payload) });
+            localStorage.setItem(STORAGE_KEYS.CACHE_DATA, JSON.stringify(payload));
+
+        } else {
+            // Case B: Existing DB
+            if(!json.salt || !json.iv || !json.data) throw new Error("Invalid DB format");
+            saltStr = json.salt;
+            const salt = CryptoEngine.base64ToBuf(saltStr);
+            key = await CryptoEngine.deriveKey(encKey, salt); // Use EncKey
+            
+            // Validate Encryption Password
+            try {
+                await CryptoEngine.decrypt(json, key);
+                localStorage.setItem(STORAGE_KEYS.CACHE_DATA, JSON.stringify(json));
+            } catch (decErr) {
+                throw new Error("Wrong Encryption Secret");
+            }
+        }
+
+        // Success - Save State
+        const jwk = await CryptoEngine.exportKey(key);
+        localStorage.setItem(STORAGE_KEYS.API_KEY, apiKey);
+        localStorage.setItem(STORAGE_KEYS.DB_URL, url);
+        localStorage.setItem(STORAGE_KEYS.ID_TOKEN, creds.idToken);
+        localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, creds.refreshToken);
+        localStorage.setItem(STORAGE_KEYS.AUTH_KEY, JSON.stringify(jwk));
+        localStorage.setItem(STORAGE_KEYS.USERNAME, displayName); // Save Name
+        
+        location.reload();
+
+    } catch (e) {
+        err.innerText = e.message || "Connection Error";
+        err.style.display = 'block';
+        btn.disabled = false;
+        btn.innerText = "Connect & Initialize";
+    }
+};
+
+// --- CORE APP LOGIC ---
+
+function setupHistory() {
+    history.pushState({ page: 1 }, document.title, window.location.pathname);
+    window.addEventListener('popstate', (event) => {
+        if (appState.searchActive) {
+            toggleSearch(false);
+            history.pushState({ page: 1 }, document.title, window.location.pathname);
+            return;
+        }
+        if (appState.viewStack.length > 1) {
+            appState.viewStack.pop();
+            render();
+            history.pushState({ page: 1 }, document.title, window.location.pathname);
+            return;
+        }
+        if (appState.viewStack.length === 1) {
+            if (!appState.doubleBackExit) {
+                appState.doubleBackExit = true;
+                showToast("Press back again to exit");
+                history.pushState({ page: 1 }, document.title, window.location.pathname);
+                setTimeout(() => { appState.doubleBackExit = false; }, 2000);
+            }
+        }
+    });
+}
+
+function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.innerText = msg;
+    t.classList.add('visible');
+    setTimeout(() => t.classList.remove('visible'), 2000);
+}
+
+function createPost(text, parentId, quoteId) {
+    const newPost = {
+        id: Date.now().toString(),
+        text: text,
+        timestamp: Date.now(),
+        parentId: parentId || null,
+        quoteId: quoteId || null
+    };
+    appState.posts.push(newPost);
+    render(); 
+    syncUp();
+    return newPost;
+}
+
+function deletePostRecursively(id) {
+    const toDelete = new Set([id]);
+    let added;
+    do {
+        added = false;
+        appState.posts.forEach(p => {
+            if (!toDelete.has(p.id)) {
+                if ((p.parentId && toDelete.has(p.parentId)) || (p.quoteId && toDelete.has(p.quoteId))) {
+                    toDelete.add(p.id);
+                    added = true;
+                }
+            }
+        });
+    } while (added);
+    appState.posts = appState.posts.filter(p => !toDelete.has(p.id));
+    render();
+    syncUp();
+}
+
+// --- RENDERING PIPELINE v9.0 ---
+const WORD_LIMIT = 30; 
+
+function formatTime(ts) {
+    const d = new Date(ts);
+    const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mon = months[d.getMonth()];
+    const yy = String(d.getFullYear()).slice(-2);
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    return `${dd}-${mon}-${yy} ${hh}:${mm}`;
+}
+
+// Pipeline Step 1: Escape
+function escapeHtml(text) {
+    return text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
+// Pipeline Step 2: Highlight (Search Robustness)
+function highlightHtml(text, term) {
+    if (!term) return text;
+    // Highlight safely in the escaped text
+    const safeTerm = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`(${safeTerm})`, 'gi');
+    return text.replace(regex, '<mark>$1</mark>');
+}
+
+// Pipeline Step 3: Markdown (Regex applied on highlighted HTML)
+function parseMarkdown(html) {
+    let out = html;
+    // Headers
+    out = out.replace(/^#### (.*?)(\n|$)/gim, '<h4>$1</h4>');
+    out = out.replace(/^### (.*?)(\n|$)/gim, '<h3>$1</h3>');
+    out = out.replace(/^## (.*?)(\n|$)/gim, '<h2>$1</h2>');
+    out = out.replace(/^# (.*?)(\n|$)/gim, '<h1>$1</h1>');
+    // Bold & Italic (Non-greedy)
+    out = out.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
+    out = out.replace(/\*(.*?)\*/g, '<i>$1</i>');
+    return out;
+}
+
+// Unified Render Function
+function renderTruncatedContent(text, highlightTerm = null) {
+    // 1. Escape
+    const escaped = escapeHtml(text);
+    
+    // Split for truncation logic (based on words in raw text)
+    const parts = escaped.split(/(\s+)/); 
+    let wordCount = 0;
+    let cutIndex = parts.length;
+
+    for (let i = 0; i < parts.length; i++) {
+        if (/\S/.test(parts[i])) wordCount++;
+        if (wordCount > WORD_LIMIT) {
+            cutIndex = i;
+            break;
+        }
+    }
+
+    const process = (str) => {
+        let h = highlightHtml(str, highlightTerm);
+        return parseMarkdown(h);
+    };
+
+    if (cutIndex === parts.length) {
+        return `<div class="post-content">${process(escaped)}</div>`;
+    }
+
+    const visibleText = parts.slice(0, cutIndex).join('');
+    const hiddenText = parts.slice(cutIndex).join('');
+    const uniqueId = 'more-' + Math.random().toString(36).substr(2, 9);
+
+    return `<div class="post-content"><span id="vis-${uniqueId}">${process(visibleText)}</span><span id="hid-${uniqueId}" class="content-hidden">${process(hiddenText)}</span><div id="dots-${uniqueId}" style="display:inline">...</div></div><button class="show-more-btn" onclick="event.stopPropagation(); toggleText('${uniqueId}', this)">Show more</button>`;
+}
+
+window.toggleText = function(id, btn) {
+    const hid = document.getElementById('hid-' + id);
+    const dots = document.getElementById('dots-' + id);
+    if (hid.classList.contains('content-hidden')) {
+        hid.classList.remove('content-hidden');
+        dots.style.display = 'none';
+        btn.innerText = 'Show less';
+    } else {
+        hid.classList.add('content-hidden');
+        dots.style.display = 'inline';
+        btn.innerText = 'Show more';
+    }
+};
+
+function renderQuote(post, depth, highlightTerm = null) {
+    if (depth >= 2) return `<div class="quote-unavailable">Post/Comment</div>`;
+    let html = `
+        <div class="post-meta">
+            <span class="user-name">${appState.username}</span>
+            <span class="verified-badge">${BADGE_SVG}</span>
+            <span class="dot-separator">·</span>
+            <span class="post-time">${formatTime(post.timestamp)}</span>
+        </div>
+        ${renderTruncatedContent(post.text, highlightTerm)}
+    `;
+    if (post.quoteId) {
+        const quoted = appState.posts.find(p => p.id === post.quoteId);
+        if (quoted) {
+            html += `<div class="quote-card" onclick="event.stopPropagation(); navigateTo('${quoted.id}')">
+                        <div class="quote-inner">${renderQuote(quoted, depth + 1, highlightTerm)}</div>
+                     </div>`;
+        } else {
+            html += `<div class="quote-unavailable">Original post deleted</div>`;
+        }
+    }
+    return html;
+}
+
+function createPostEl(post, config = {}) {
+    const depth = config.depth || 0;
+    const isFocus = config.isFocus || false;
+    const highlightTerm = config.highlightTerm || null;
+
+    const el = document.createElement('div');
+    el.className = 'post';
+    
+    if (depth > 0) {
+        el.classList.add('post-indented');
+        const indent = depth * 24; 
+        el.style.marginLeft = indent + "px";
+    }
+    
+    if (isFocus) el.style.backgroundColor = "rgba(255,255,255,0.03)";
+
+    let html = `
+        <div class="post-meta">
+            <span class="user-name">${appState.username}</span>
+            <span class="verified-badge">${BADGE_SVG}</span>
+            <span class="dot-separator">·</span>
+            <span class="post-time">${formatTime(post.timestamp)}</span>
+        </div>
+    `;
+    html += renderTruncatedContent(post.text, highlightTerm);
+
+    if (post.quoteId) {
+        const quoted = appState.posts.find(p => p.id === post.quoteId);
+        if (quoted) {
+            html += `<div class="quote-card" onclick="event.stopPropagation(); navigateTo('${quoted.id}')">
+                        <div class="quote-inner">${renderQuote(quoted, 0, highlightTerm)}</div>
+                     </div>`;
+        } else {
+             html += `<div class="quote-unavailable">Original post deleted</div>`;
+        }
+    }
+
+    const rCount = appState.posts.filter(p => p.parentId === post.id).length;
+    const qCount = appState.posts.filter(p => p.quoteId === post.id).length;
+
+    html += `
+        <div class="action-bar">
+            <button class="action-btn reply" onclick="event.stopPropagation(); openComposer(null, '${post.id}')">
+                ${getIcon('reply')} <span>${rCount || ''}</span>
+            </button>
+            <button class="action-btn retweet" onclick="event.stopPropagation(); openComposer('${post.id}', null)">
+                ${getIcon('retweet')} <span>${qCount || ''}</span>
+            </button>
+            <button class="action-btn" onclick="event.stopPropagation(); viewQuotesOf('${post.id}')">
+                ${getIcon('eye')}
+            </button>
+            <button class="action-btn" onclick="event.stopPropagation(); copyText('${post.id}')">
+                ${getIcon('copy')}
+            </button>
+            <button class="action-btn delete" onclick="event.stopPropagation(); confirmDelete('${post.id}')">
+                ${getIcon('delete')}
+            </button>
+        </div>
+    `;
+    el.innerHTML += html;
+    el.onclick = () => navigateTo(post.id);
+    return el;
+}
+
+const container = document.getElementById('feed-container');
+const backBtn = document.getElementById('back-btn');
+const filterIndicator = document.getElementById('filter-indicator');
+
+function render() {
+    container.innerHTML = '';
+    const current = appState.viewStack[appState.viewStack.length - 1];
+
+    if (appState.viewStack.length > 1 || appState.searchActive) backBtn.classList.remove('hidden');
+    else backBtn.classList.add('hidden');
+
+    if (appState.searchActive) {
+        const term = document.getElementById('search-input').value.toLowerCase().trim();
+        if (!term) return;
+        
+        let results = appState.posts.filter(p => {
+            let match = p.text.toLowerCase().includes(term);
+            if (!match && p.quoteId) {
+                const q = appState.posts.find(x => x.id === p.quoteId);
+                if(q && q.text.toLowerCase().includes(term)) match = true;
+            }
+            return match;
+        }).sort((a,b) => b.timestamp - a.timestamp);
+
+        // Pagination for Search
+        const hasMore = results.length > appState.renderCount;
+        results = results.slice(0, appState.renderCount);
+
+        results.forEach(p => container.appendChild(createPostEl(p, { highlightTerm: term })));
+        
+        if (hasMore) appendLoadMoreBtn();
+        return;
+    }
+
+    if (current === 'feed') {
+        let feedPosts = appState.posts.filter(p => !p.parentId);
+        
+        if (appState.dateFilter) {
+            feedPosts = feedPosts.filter(p => p.timestamp >= appState.dateFilter);
+            feedPosts.sort((a,b) => a.timestamp - b.timestamp);
+            filterIndicator.style.display = 'block';
+            const d = new Date(appState.dateFilter);
+            filterIndicator.innerText = `From: ${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()} (Oldest First)`;
+        } else {
+            feedPosts.sort((a,b) => b.timestamp - a.timestamp);
+            filterIndicator.style.display = 'none';
+        }
+
+        // DOM PAGINATION v9.0
+        const hasMore = feedPosts.length > appState.renderCount;
+        const visibleSlice = feedPosts.slice(0, appState.renderCount);
+        
+        visibleSlice.forEach(p => container.appendChild(createPostEl(p)));
+        
+        if (hasMore) appendLoadMoreBtn();
+        return;
+    }
+
+    // Thread/Quote views usually don't need pagination (short lists)
+    if (current.type === 'thread') {
+        filterIndicator.style.display = 'none';
+        const post = appState.posts.find(p => p.id === current.id);
+        if (!post) {
+            container.innerHTML = '<div style="padding:20px;text-align:center;color:gray">Post deleted</div>';
+            return;
+        }
+        let chain = [];
+        let curr = post;
+        while (curr.parentId) {
+            const p = appState.posts.find(x => x.id === curr.parentId);
+            if(p) { chain.unshift(p); curr = p; } else break;
+        }
+        chain.forEach((p, index) => container.appendChild(createPostEl(p, { depth: index })));
+        const focusDepth = chain.length;
+        container.appendChild(createPostEl(post, { depth: focusDepth, isFocus: true }));
+        const replies = appState.posts.filter(p => p.parentId === post.id).sort((a,b) => b.timestamp - a.timestamp);
+        if (replies.length > 0) {
+            const sep = document.createElement('div');
+            sep.style.padding = "10px 16px"; sep.style.color = "var(--text-secondary)"; sep.style.fontSize = "14px";
+            sep.innerText = "Replies"; container.appendChild(sep);
+        }
+        replies.forEach(p => container.appendChild(createPostEl(p, { depth: focusDepth + 1 })));
+        return;
+    }
+
+    if (current.type === 'quotes') {
+        filterIndicator.style.display = 'none';
+        const list = appState.posts.filter(p => p.quoteId === current.id).sort((a,b) => b.timestamp - a.timestamp);
+        const info = document.createElement('div');
+        info.style.padding = "12px 16px"; info.style.color = "var(--text-secondary)";
+        info.innerText = "Quotes:"; container.appendChild(info);
+        list.forEach(p => container.appendChild(createPostEl(p)));
+    }
+}
+
+function appendLoadMoreBtn() {
+    const div = document.createElement('div');
+    div.className = 'load-more-container';
+    const btn = document.createElement('button');
+    btn.className = 'load-more-btn';
+    btn.innerText = 'Load More';
+    btn.onclick = () => {
+        appState.renderCount += 100;
+        render(); // Re-render with larger slice
+    };
+    div.appendChild(btn);
+    container.appendChild(div);
+}
+
+// --- INTERACTIONS ---
+function navigateTo(id) {
+    if (appState.searchActive) toggleSearch(false);
+    appState.viewStack.push({ type: 'thread', id: id });
+    history.pushState({ page: 1 }, document.title, window.location.pathname);
+    render();
+    window.scrollTo(0,0);
+}
+function viewQuotesOf(id) {
+    appState.viewStack.push({ type: 'quotes', id: id });
+    history.pushState({ page: 1 }, document.title, window.location.pathname);
+    render();
+    window.scrollTo(0,0);
+}
+
+document.getElementById('back-btn').onclick = () => window.history.back();
+document.getElementById('home-btn').onclick = () => {
+    appState.viewStack = ['feed'];
+    appState.dateFilter = null;
+    appState.renderCount = 100; // Reset pagination
+    if(appState.searchActive) toggleSearch(false);
+    else render();
+    window.scrollTo(0,0);
+    history.pushState({ page: 1 }, document.title, window.location.pathname);
+};
+
+function toggleSearch(active) {
+    appState.searchActive = active;
+    appState.renderCount = 100; // Reset pagination for search
+    const sDiv = document.getElementById('search-container');
+    const inp = document.getElementById('search-input');
+    if (active) {
+        sDiv.style.display = 'block';
+        inp.value = ''; inp.focus();
+        container.innerHTML = '';
+        backBtn.classList.remove('hidden');
+    } else {
+        sDiv.style.display = 'none';
+        render();
+    }
+}
+document.getElementById('search-btn').onclick = () => {
+    if(!appState.searchActive) {
+        toggleSearch(true);
+        history.pushState({ page: 1 }, document.title, window.location.pathname);
+    } else {
+        toggleSearch(false);
+    }
+};
+document.getElementById('search-input').oninput = () => render();
+
+const datePicker = document.getElementById('date-picker');
+document.getElementById('calendar-btn').onclick = () => {
+    if(datePicker.showPicker) datePicker.showPicker(); else datePicker.click();
+};
+datePicker.onchange = (e) => {
+    if(e.target.value) {
+        const parts = e.target.value.split('-');
+        appState.dateFilter = new Date(parts[0], parts[1]-1, parts[2]).getTime();
+        appState.viewStack = ['feed'];
+        appState.renderCount = 100; 
+        render();
+    }
+};
+
+// --- COMPOSER ---
+const modal = document.getElementById('composer-modal');
+const textarea = document.getElementById('post-input');
+const preview = document.getElementById('composer-preview');
+const wordCountEl = document.getElementById('word-count');
+let composeState = { parentId: null, quoteId: null };
+
+function openComposer(quoteId, parentId) {
+    composeState = { quoteId, parentId };
+    textarea.value = '';
+    wordCountEl.innerText = "0 words";
+    preview.classList.add('hidden');
+    if (quoteId || parentId) {
+        let target = appState.posts.find(x => x.id === (quoteId || parentId));
+        let label = quoteId ? "Quoting:" : "Replying to:";
+        if(target) {
+            preview.classList.remove('hidden');
+            const formatted = parseMarkdown(escapeHtml(target.text));
+            // Strip HTML for simple preview
+            const temp = document.createElement("div"); temp.innerHTML = formatted;
+            const plain = temp.textContent || temp.innerText || "";
+            const words = plain.split(/\s+/);
+            const visibleText = words.slice(0, WORD_LIMIT).join(' ') + (words.length > WORD_LIMIT ? '...' : '');
+            preview.innerHTML = `<div style="color:var(--text-secondary);font-size:13px;margin-bottom:4px">${label}</div><div style="color:var(--text-primary);font-size:15px">${visibleText}</div>`;
+        }
+    }
+    modal.style.display = 'flex';
+    textarea.focus();
+}
+
+textarea.oninput = () => {
+    const txt = textarea.value.trim();
+    const count = txt ? txt.split(/\s+/).length : 0;
+    wordCountEl.innerText = count + (count === 1 ? " word" : " words");
+};
+
+function wrapSelection(marker) {
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    if (start === end) return; 
+    const text = textarea.value;
+    const before = text.substring(0, start);
+    const selected = text.substring(start, end);
+    const after = text.substring(end);
+    textarea.value = before + marker + selected + marker + after;
+    textarea.focus();
+    textarea.setSelectionRange(start + marker.length, end + marker.length);
+    textarea.dispatchEvent(new Event('input'));
+}
+
+document.getElementById('fmt-bold').onclick = () => wrapSelection('**');
+document.getElementById('fmt-italic').onclick = () => wrapSelection('*');
+
+document.getElementById('fab').onclick = () => openComposer(null, null);
+document.getElementById('close-composer').onclick = () => modal.style.display = 'none';
+document.getElementById('publish-btn').onclick = () => {
+    const txt = textarea.value.trim();
+    if(!txt) return;
+    createPost(txt, composeState.parentId, composeState.quoteId);
+    modal.style.display = 'none';
+    if(appState.dateFilter) { appState.dateFilter = null; render(); } else { render(); }
+};
+
+function confirmDelete(id) {
+    if(confirm("Delete post?")) {
+        deletePostRecursively(id);
+        if(appState.viewStack.length > 1 && appState.viewStack[appState.viewStack.length-1].id === id) appState.viewStack.pop();
+        render();
+    }
+}
+function copyText(id) {
+    const p = appState.posts.find(x => x.id === id);
+    if(!p) return;
+    const t = document.createElement("textarea");
+    t.value = p.text;
+    t.style.position = "fixed"; t.style.left = "-9999px";
+    document.body.appendChild(t);
+    t.focus(); t.select();
+    try { document.execCommand('copy'); showToast("Copied to clipboard"); } catch(e){}
+    document.body.removeChild(t);
+}
+
+// --- ADMIN MENU & LOGOUT LOGIC ---
+let pressTimer;
+const logoutBtn = document.getElementById('logout-btn');
+const adminMenu = document.getElementById('admin-menu');
+
+logoutBtn.addEventListener('mousedown', startPress);
+logoutBtn.addEventListener('touchstart', startPress);
+logoutBtn.addEventListener('mouseup', endPress);
+logoutBtn.addEventListener('touchend', endPress);
+logoutBtn.addEventListener('mouseleave', cancelPress);
+
+function startPress(e) {
+    // Fix: If touch is detected, enable a flag to ignore subsequent ghost mouse clicks
+    if (e.type === 'touchstart') window.isTouch = true;
+    if (e.type === 'mousedown' && (e.button !== 0 || window.isTouch)) return;
+
+    pressTimer = setTimeout(() => {
+        pressTimer = null;
+        adminMenu.classList.toggle('hidden');
+        if (navigator.vibrate) navigator.vibrate(50);
+    }, 800); 
+}
+
+function endPress(e) {
+    if (pressTimer) {
+        clearTimeout(pressTimer);
+        pressTimer = null;
+        if(e.type !== 'mouseleave' && confirm("Disconnect from cloud? This will wipe local keys.")) {
+            localStorage.clear();
+            location.reload();
+        }
+    } else {
+        e.preventDefault(); 
+    }
+}
+
+function cancelPress() {
+    if (pressTimer) {
+        clearTimeout(pressTimer);
+        pressTimer = null;
+    }
+}
+
+// --- BACKUP & RESTORE ---
+document.getElementById('backup-btn').onclick = () => {
+    if (!confirm("⚠️ SECURITY WARNING ⚠️\n\nYou are about to export a DECRYPTED copy of your journal.\nIf this file is lost or stolen, anyone can read it.\n\nDo you want to proceed?")) {
+        return;
+    }
+    const d = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appState.posts));
+    const a = document.createElement('a');
+    a.href = d; a.download = "KPjournal_Decrypted_" + Date.now() + ".json";
+    document.body.appendChild(a); a.click(); a.remove();
+    adminMenu.classList.add('hidden');
+};
+
+document.getElementById('restore-btn').onclick = () => {
+    document.getElementById('file-input').click();
+    adminMenu.classList.add('hidden');
+};
+
+document.getElementById('file-input').onchange = (e) => {
+    const f = e.target.files[0];
+    if(!f) return;
+    const r = new FileReader();
+    r.onload = (ev) => {
+        try {
+            const d = JSON.parse(ev.target.result);
+            if(Array.isArray(d) && confirm("Overwrite current cloud data with this file?")) {
+                appState.posts = d; 
+                render(); 
+                syncUp(); 
+                showToast("Imported & Synced");
+            }
+        } catch(e) { alert("Invalid JSON file"); }
+    };
+    r.readAsText(f);
+    e.target.value = ''; 
+};
+
+// Start
+init();
+</script>
+</body>
+</html>
