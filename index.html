@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  KPjournal v9.0
+  KPjournal v9.1
   Single-file, zero-knowledge journal.
 
   Copyright (c) 2025 Kevin
@@ -19,8 +19,9 @@
     <title>KPjournal</title>
     <style>
         :root {
+            color-scheme: dark;
             --bg-color: #000000;
-            --text-primary: #e7e9ea;
+            --text-primary: #fff;
             --text-secondary: #71767b;
             --accent: #1d9bf0;
             --border: #2f3336;
@@ -30,6 +31,7 @@
             --hover-bg: rgba(239, 243, 244, 0.1);
             --highlight: rgba(255, 212, 0, 0.3);
             --input-bg: #16181c;
+            
         }
 
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -53,6 +55,7 @@
             height: 54px;
             display: flex; align-items: center; justify-content: space-between;
             padding: 0 12px;
+            transition: transform 0.3s ease-in-out;
         }
         
         .content-hidden { display: none; }
@@ -120,7 +123,7 @@
         .auth-error { color: var(--danger); font-size: 13px; margin-top: 12px; text-align: center; display: none; }
 
         /* --- Feed --- */
-        #feed-container { max-width: 600px; margin: 0 auto; min-height: 100vh; }
+        #feed-container { max-width: 100%; width: 100%; margin: 0; min-height: 100vh; }
         
         /* --- Post Component --- */
         .post {
@@ -190,7 +193,7 @@
         #search-container { padding: 8px 12px; border-bottom: 1px solid var(--border); display: none; }
         #search-input { width: 100%; background: #202327; border: none; color: white; padding: 10px 20px; border-radius: 99px; font-size: 15px; outline: none; }
         #search-input:focus { background: black; border: 1px solid var(--accent); }
-        #date-picker { position: absolute; top: -9999px; left: -9999px; visibility: hidden; }
+        #date-picker { position: absolute; top: 60px; right: 80px; width: 0; height: 0; opacity: 0; pointer-events: none; }
         .filter-active-indicator {
             position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
             background: var(--accent); color: white;
@@ -214,7 +217,13 @@
             display: flex; align-items: center; justify-content: center;
             box-shadow: 0 4px 14px rgba(29,155,240,0.4);
             cursor: pointer; z-index: 200;
+            transition: transform 0.3s ease-in-out;
         }
+        
+        /* State for hiding UI elements */
+        .ui-hidden { transform: translateY(-100%); } /* Moves header up */
+        .fab.ui-hidden { transform: translateY(200%); } /* Moves FAB down */
+        
         .fab svg { width: 24px; height: 24px; fill: white; }
 
         /* --- Composer --- */
@@ -334,7 +343,6 @@
 
 <!-- HIDDEN ELEMENTS -->
 <input type="date" id="date-picker">
-<div id="filter-indicator" class="filter-active-indicator"></div>
 <div id="toast"></div>
 
 <!-- FEED -->
@@ -1031,7 +1039,6 @@ function createPostEl(post, config = {}) {
 
 const container = document.getElementById('feed-container');
 const backBtn = document.getElementById('back-btn');
-const filterIndicator = document.getElementById('filter-indicator');
 
 function render() {
     container.innerHTML = '';
@@ -1069,12 +1076,8 @@ function render() {
         if (appState.dateFilter) {
             feedPosts = feedPosts.filter(p => p.timestamp >= appState.dateFilter);
             feedPosts.sort((a,b) => a.timestamp - b.timestamp);
-            filterIndicator.style.display = 'block';
-            const d = new Date(appState.dateFilter);
-            filterIndicator.innerText = `From: ${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()} (Oldest First)`;
         } else {
             feedPosts.sort((a,b) => b.timestamp - a.timestamp);
-            filterIndicator.style.display = 'none';
         }
 
         // DOM PAGINATION v9.0
@@ -1089,7 +1092,6 @@ function render() {
 
     // Thread/Quote views usually don't need pagination (short lists)
     if (current.type === 'thread') {
-        filterIndicator.style.display = 'none';
         const post = appState.posts.find(p => p.id === current.id);
         if (!post) {
             container.innerHTML = '<div style="padding:20px;text-align:center;color:gray">Post deleted</div>';
@@ -1115,7 +1117,6 @@ function render() {
     }
 
     if (current.type === 'quotes') {
-        filterIndicator.style.display = 'none';
         const list = appState.posts.filter(p => p.quoteId === current.id).sort((a,b) => b.timestamp - a.timestamp);
         const info = document.createElement('div');
         info.style.padding = "12px 16px"; info.style.color = "var(--text-secondary)";
@@ -1196,7 +1197,14 @@ document.getElementById('calendar-btn').onclick = () => {
 datePicker.onchange = (e) => {
     if(e.target.value) {
         const parts = e.target.value.split('-');
-        appState.dateFilter = new Date(parts[0], parts[1]-1, parts[2]).getTime();
+        // Create date object
+        const d = new Date(parts[0], parts[1]-1, parts[2]);
+        
+        appState.dateFilter = d.getTime();
+        
+        // Show Toast immediately upon selection
+        showToast(`From: ${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()} (Oldest First)`);
+
         appState.viewStack = ['feed'];
         appState.renderCount = 100; 
         render();
@@ -1365,6 +1373,29 @@ document.getElementById('file-input').onchange = (e) => {
 };
 
 // Start
+// --- SCROLL HANDLING (Immersive Mode) ---
+let lastScrollY = window.scrollY;
+const headerEl = document.querySelector('header');
+const fabEl = document.getElementById('fab');
+
+window.addEventListener('scroll', () => {
+    const currentScrollY = window.scrollY;
+    
+    // Ignore rubber-banding logic (negative scroll)
+    if (currentScrollY < 0) return;
+
+    // Logic: If scrolling DOWN and not at the top -> Hide
+    // If scrolling UP -> Show
+    if (currentScrollY > lastScrollY && currentScrollY > 10) {
+        headerEl.classList.add('ui-hidden');
+        fabEl.classList.add('ui-hidden');
+    } else {
+        headerEl.classList.remove('ui-hidden');
+        fabEl.classList.remove('ui-hidden');
+    }
+    
+    lastScrollY = currentScrollY;
+}, { passive: true });
 init();
 </script>
 </body>
