@@ -48,13 +48,10 @@ For normal personal use, you should not see recurring costs. If you ever hit Fir
 - KPjournal is built to be used on:
   - Android (Chrome/Brave, etc.).
   - Desktop browsers like Chrome/Brave.
-- I personally run it primarily on my phone and sometimes on my laptop.
+- I personally run it on both my phone and laptop.
 - When online:
   - I can post on my phone.
   - Walk to my laptop, refresh, and see the same post a moment later.
-- There’s a date-picker calendar in the header:
-  - It works best on mobile.
-  - The core experience (posting, reading, searching, quoting) works cross-device.
 
 The important part: **it’s not tied to one device**. As long as you point both devices at the same Firebase URL and use the same master password, they see the same encrypted journal.
 
